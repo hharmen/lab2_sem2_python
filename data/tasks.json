@@ -1,0 +1,32 @@
+[
+    {
+        "id": 1,
+        "description": "обработать заказ №100500",
+        "priority": 3,
+        "status": "new"
+    },
+    {
+        "id": 2,
+        "description": "отправить уведомление пользователю Bityukov@Legenda.com",
+        "priority": 3,
+        "status": "new"
+    },
+    {
+        "id": 3,
+        "description": "пересчитать статистику за март 2077",
+        "priority": 3,
+        "status": "new"
+    },
+    {
+        "id": 4,
+        "description": "проверить состояние сервера database-777",
+        "priority": 3,
+        "status": "new"
+    },
+    {
+        "id": 5,
+        "description": "ГО лучше, Ассемблер вообще имба",
+        "priority": 3,
+        "status": "new"
+    }
+]
