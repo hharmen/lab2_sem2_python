@@ -54,40 +54,40 @@ python3 -m src.main
 ## Алгоритм решения
 ### Соблюдение контракта (поверх первой лабы)
 
-Всё так же используется typing.Protocol с @runtime_checkable и методом get_tasks() -> List[Task]. В processor.py функция fetch_all_tasks проверяет isinstance(source, TaskSource). Если источник не соответствует контракту – летит TypeError
+Всё так же используется typing.Protocol с @runtime_checkable и методом get_tasks() -> List[Task]. В processor.py функция fetch_all_tasks проверяет isinstance(source, TaskSource). Если источник не соответствует контракту - летит TypeError
 
 ## Модель задачи (класс Task)
 
-Теперь задача –  полноценный класс с защитой инвариантов.
+Теперь задача -  полноценный класс с защитой инвариантов.
 
 **Атрибуты и валидация**
 
-- id – целое число, только для чтения (property). Устанавливается один раз в __init__.
+- id - целое число, только для чтения (property). Устанавливается один раз в __init__.
 
-- description – непустая строка. Реализован data-дескриптор NonEmptyStringDescriptor.
+- description - непустая строка. Реализован data-дескриптор NonEmptyStringDescriptor.
 
-- priority – целое от 1 до 5. Data-дескриптор PriorityDescriptor.
+- priority - целое от 1 до 5. Data-дескриптор PriorityDescriptor.
 
-- status – одно из 'new', 'in_progress', 'done', 'failed'. Data-дескриптор StatusDescriptor.
+- status - одно из 'new', 'in_progress', 'done', 'failed'. Data-дескриптор StatusDescriptor.
 
-- created_at – datetime, только для чтения (property). Устанавливается автоматически при создании.
+- created_at - datetime, только для чтения (property). Устанавливается автоматически при создании.
 
-- is_ready – вычисляемое свойство (@property). Задача готова, если status == 'new' и priority >= 3.
+- is_ready - вычисляемое свойство (@property). Задача готова, если status == 'new' и priority >= 3.
 
 ## Non-data дескриптор
 
-Атрибут elapsed_time реализован через non-data дескриптор ElapsedTimeDescriptor. Он возвращает timedelta – время, прошедшее с момента создания. Но если в экземпляре определить свой атрибут elapsed_time, он «затеняет» дескриптор (это и есть отличие от data-дескриптора). В коде есть демонстрация этого поведения.
+Атрибут elapsed_time реализован через non-data дескриптор ElapsedTimeDescriptor. Он возвращает timedelta - время, прошедшее с момента создания. Но если в экземпляре определить свой атрибут elapsed_time, он «затеняет» дескриптор (это и есть отличие от data-дескриптора). В коде есть демонстрация этого поведения.
 
 **Обработка исключений**
 
-При попытке задать невалидное значение любой из дескрипторов бросает TypeError или ValueError с понятным сообщением (не обижайтесь на ругательство). Все исключения – специализированные, без голых except Exception.
+При попытке задать невалидное значение любой из дескрипторов бросает TypeError или ValueError с понятным сообщением (не обижайтесь на ругательство). Все исключения - специализированные, без голых except Exception.
 
 ## Источники задач (обновление первой лабы)
 
 Решил поменять так, чтобы работало с новыми полями в новой лабе:
 
-- FileTaskSource – читает JSON, проверяет наличие поля id (остальные – с дефолтами), создаёт Task через Task.from_dict.
+- FileTaskSource - читает JSON, проверяет наличие поля id (остальные - с дефолтами), создаёт Task через Task.from_dict.
 
-- GeneratorTaskSource – генерирует задачи с приоритетами от 1 до 5 по кругу.
+- GeneratorTaskSource - генерирует задачи с приоритетами от 1 до 5 по кругу.
 
-- ApiStubTaskSource – возвращает фиксированный список готовых Task.
+- ApiStubTaskSource - возвращает фиксированный список готовых Task.
