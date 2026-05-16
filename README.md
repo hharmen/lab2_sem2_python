@@ -1,10 +1,10 @@
-## Лабараторная работа №3 по программировнию на языке python, семестр 2.
+## Лабораторная работа №4 по программированию на языке python, семестр 2.
 
 # Оганнисян Айк Арменович М8О-101БВ-25.
 
-**Цель работы:** Научиться реализовывать пользовательские коллекции и ленивую обработку задач.
+**Цель работы:** Научиться реализовывать асинхронную обработку задач с использованием очередей, обработчиков и контекстных менеджеров.
 
-**Результат:** Класс TaskQueue с итерацией, фильтрацией и потоковой обработкой.
+**Результат:** Асинхронный исполнитель `AsyncTaskExecutor`, очередь `asyncio.Queue`, обработчики, реализующие контракт `TaskHandler`.
 
 ## Структура проекта
 
@@ -22,13 +22,14 @@
 │   │   ├── descriptors.py                  # Дескрипторы: NonEmptyString, Priority, Status, ElapsedTime
 |   |   ├── main.py                         # Точка старта (получения задач со всех источников)
 |   |   ├── processor.py                    # Получение задач с проверкой контракта
+│   │   ├── handlers.py                     # Контракт TaskHandler и реализации (PrintHandler, LoggingHandler, FailingHandler)
+│   │   ├── async_executor.py               # Асинхронный исполнитель
 |   |   ├── task.py                         # Класс задачи
-|   |   ├── task_queue                      # Реализация очереди
-│   ├── tests/                              # Unit тесты               
+│   ├── tests/                              # Unit тесты
 │   │   ├── test_processor.py
 │   │   ├── test_sources.py
 │   │   ├── test_task.py
-|   |   ├── test_task_queue.py
+│   │   ├── test_async_executor.py
 │   ├── uv.lock
 │   ├── .gitignore
 │   ├── .pre-commit-config.yaml
@@ -47,7 +48,7 @@ git clone https://github.com/hharmen/lab2_sem2_python.git
 Перейти в корневую директорию, поменять ветку на новую лабу и запустить main
 <pre>
 cd lab2_sem2_python
-git checkout lab3
+git checkout lab4
 python3 -m src.main
 </pre>
 
@@ -55,34 +56,53 @@ python3 -m src.main
 
 
 ## Алгоритм решения
-### TaskQueue
 
-Очередь не хранит список задач. Вместо этого хранит список источников (iterable). Пришлось сделать таким образом, так как Самир запретил хранить просто в списках.
+### Асинхронная очередь и исполнитель
 
-```
-def __init__(self, sources: List[Iterable[Task]]):
-    self._sources = sources
+В отличие от синхронной TaskQueue (лаба 3), здесь используется настоящая asyncio.Queue. Она позволяет продюсерам (источникам) добавлять задачи, а воркерам асинхронно их забирать.
 
-def __iter__(self):
-    for src in self._sources:
-        yield from src
-```
+<pre>
+class AsyncTaskExecutor:
+    def __init__(self, handler: TaskHandler, num_workers: int, queue_size: int):
+        self._queue = asyncio.Queue(maxsize=queue_size)
+        self._handler = handler
+        self._num_workers = num_workers
+        self._workers = []
+        self._stop_event = asyncio.Event()
+</pre>
 
-При повторном обходе каждый источник итерируется заново.
+### Контракт обработчика
 
-### Фильтры
+бработчик обязан реализовывать async def handle(self, task: Task) -> None. Это позволяет легко подменять логику (печать, логирование, падающий обработчик).
 
-Возвращают новую очередь с обёрткой-генератором. Никаких копий списков.
+<pre>
+class TaskHandler(Protocol):
+    async def handle(self, task: Task) -> None: ...
+</pre>
 
-```
-def filter_by_status(self, status: str):
-    return self.filter(lambda t: t.status == status)
-```
+### Контекстный менеджер для жизненного цикла
 
-### take(n)
+Исполнитель поддерживает async with executor.managed_lifecycle(): автоматически запускает воркеры при входе и останавливает при выходе (даже при ошибках).
 
-Ограничивает количество выдаваемых задач.
+<pre>
+@asynccontextmanager
+async def managed_lifecycle(self):
+    await self.start()
+    try:
+        yield self
+    finally:
+        await self.stop()
+</pre>
 
-### len(queue)
+### Централизованная обработка ошибок
 
-Вычисляется полным проходом (не лениво, но удобно для отладки).
+Воркеры перехватывают любые исключения в обработчиках, логируют их и продолжают работу: один упавший обработчик не валит всю систему.
+
+<pre>
+except Exception as e:
+    logger.error(f"Ошибка: {e}")
+</pre>
+
+### Добавление задач
+
+Методы add_task и add_tasks помещают задачи в очередь. Исполнитель сам распределяет их между воркерами.
